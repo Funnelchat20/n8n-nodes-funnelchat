@@ -14,7 +14,10 @@ leaves out. See [Operations](#operations).
 ## First use
 
 1. **Install the node.** In your self-hosted n8n, **Settings → Community nodes → Install** and type
-   `@funnelchat-hq/n8n-nodes-funnelchat` (other ways in [Installation](#installation)).
+   `@funnelchat-hq/n8n-nodes-funnelchat` (other ways in [Installation](#installation)). **On n8n 3**, first set
+   `N8N_UNVERIFIED_PACKAGES_ENABLED=true` on the server and restart n8n: without it, n8n refuses to install the node
+   ("is not vetted for installation"), because n8n has not verified it yet. That variable allows **every** unverified
+   community package, not only this one. Details in [On n8n 3](#on-n8n-3).
 2. **Create your key.** In the Funnelchat panel, **Developers → Create key**. It is shown **only once**: copy it then.
    If you also use it from code, keep it in the `FUNNELCHAT_API_KEY` environment variable, never in the code.
 3. **Add the credential.** In n8n, **Credentials → Add credential → Funnelchat API**: paste the key in **API Key**
@@ -164,6 +167,31 @@ which starts a workflow with each event Funnelchat sends by webhook, with its si
 In self-hosted n8n: **Settings → Community nodes → Install** and type `@funnelchat-hq/n8n-nodes-funnelchat`. n8n
 downloads it from the public npm registry and makes it available in the nodes panel: search for "Funnelchat".
 
+#### On n8n 3
+
+n8n 3 changed the default of `N8N_UNVERIFIED_PACKAGES_ENABLED` from `true` to `false`
+([n8n 3.0 breaking changes](https://docs.n8n.io/changelog/v30-breaking-changes)). This node is not verified by n8n
+yet, so on n8n 3 **Install** fails with `Package @funnelchat-hq/n8n-nodes-funnelchat is not vetted for installation`
+until you set the variable on the server, before installing:
+
+```bash
+# Docker
+docker run -it --rm -p 5678:5678 -v n8n_data:/home/node/.n8n \
+  -e N8N_UNVERIFIED_PACKAGES_ENABLED=true n8nio/n8n
+```
+
+With Docker Compose, add `N8N_UNVERIFIED_PACKAGES_ENABLED=true` to the `environment` of the n8n service. Then restart
+n8n and install the node from **Settings → Community nodes**.
+
+- **It is not only for this node.** The variable lets n8n install and load **every** unverified community package from
+  npm, not only this one (see n8n's
+  [nodes environment variables](https://docs.n8n.io/deploy/host-n8n/configure-n8n/basic-configuration/use-environment-variables/nodes)).
+  Whoever can install community nodes in your n8n can then install any of them.
+- **Upgrading from n8n 2.** Set it too. n8n's notes say that installed unverified nodes stop loading on n8n 3. On
+  n8n 3.7.6 an installed node kept loading without it, but **updating** the node from the UI failed with the same
+  error, and another 3.x version may behave differently.
+- When n8n verifies the node, it will install without the variable and this README will say so.
+
 **n8n Cloud:** not yet. n8n Cloud only offers the community nodes n8n has verified, and this one is not verified yet.
 The package is ready for that (strict mode, no runtime dependencies, n8n's linter and its community package scanner
 passing); when n8n verifies it, it will show up in n8n Cloud's nodes panel and this README will say so.
@@ -177,7 +205,8 @@ npm install @funnelchat-hq/n8n-nodes-funnelchat
 ```
 
 Restart n8n. With Docker, that folder is `/home/node/.n8n/nodes` inside n8n's volume. It was tested with n8n 2.25.7
-(image `n8nio/n8n`) and, installed from the UI, with n8n 2.48.4.
+(image `n8nio/n8n`) and, installed from the UI, with n8n 2.48.4 and with n8n 3.7.6 (with
+`N8N_UNVERIFIED_PACKAGES_ENABLED=true`, see [On n8n 3](#on-n8n-3)).
 
 ### From the source code
 
@@ -968,6 +997,8 @@ its README. By default it listens on `http://localhost:4010`.
    - **Base URL**: `http://localhost:4010`. With an `fc_live_` key the node only takes `http://` to `localhost`,
      `127.0.0.1` or `[::1]`: if n8n runs in Docker, start the sandbox in the network of n8n's container
      (`docker run --rm --network container:<n8n's container> funnelchat-sandbox`) and keep `http://localhost:4010`.
+     On n8n 3.7.6 use `http://127.0.0.1:4010` instead: in that image `localhost` resolves to `::1` first, the sandbox
+     listens on IPv4 only, and the request fails with `ECONNREFUSED`.
    - **API Key**: `1|fc_live_sandbox`. The sandbox accepts any key shaped like a real one, and all of them have every
      permission.
 
@@ -1008,6 +1039,16 @@ created, read, listed by reference and revoked, the group participant events, se
 URL, `X-Request-Id` in errors, and a WhatsApp form created, published, sent and completed through the trigger. By hand,
 on 2026-11-17 with n8n 2.48.4 and version 0.4.0: installing it from the UI, the credential test, sending, paging and
 the trigger with a signed event.
+
+By hand, on 2026-12-24 with n8n 3.7.6 (image `n8nio/n8n:3.7.6`, the `stable` tag that day), version 0.5.0 from npm and
+the sandbox `0.8.0` (the UI steps through the same REST calls the **Community nodes** screen and the editor make):
+without `N8N_UNVERIFIED_PACKAGES_ENABLED`, installing it from the UI fails (`is not vetted for installation`); with
+`N8N_UNVERIFIED_PACKAGES_ENABLED=true`, installing it from the UI, the credential test, **Send a message** (answered
+`queued` with its `client_reference`) and the **Funnelchat Trigger** in an active workflow: activating it subscribes it,
+and it started with `message.received` (an inbound message from the sandbox) and with `message.status_changed` `sent`,
+`delivered` and `read` of that send; a delivery with a wrong signature was rejected with `400 invalid_signature` and
+started nothing. After restarting n8n without the variable, the installed node kept loading and receiving events, and
+updating it from the UI failed with `is not vetted for installation`.
 
 ## Regenerating
 
