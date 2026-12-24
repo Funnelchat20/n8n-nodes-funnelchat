@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1 (24-12-2026)
+
+- README: n8n 3 needs N8N_UNVERIFIED_PACKAGES_ENABLED to install the node; tested on n8n 3.7.6 (#34)
+
 ## 0.5.0
 
 - **Generated from the portal's spec at `fe4df8d`** (`v0.7.0-35-gfe4df8d`, sha256 `4a8fbaee…`). The same 253
